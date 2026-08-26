@@ -86,42 +86,18 @@ ALTER DATABASE "{{DB_NAME}}" SET "app.settings.jwt_secret" TO '{{JWT_SECRET}}';
 ALTER DATABASE "{{DB_NAME}}" SET "app.settings.jwt_exp" TO '3600';
 
 -- ---------------------------------------------------------------------------
--- 7. JWT helper functions used by RLS policies
+-- 7. JWT helper functions used by RLS policies (auth.uid/role/email/jwt)
 --
---    IMPORTANT (gotrue compatibility):
---    * auth.uid() and auth.role() are created by GoTrue's own first migration
---      (00_init_auth_schema.up.sql) which runs as supabase_auth_admin. Creating
---      them here first (as the postgres user) makes that migration abort with
---      "must be owner of function uid" (SQLSTATE 42501). DO NOT create them
---      here — after GoTrue migrates, they are (re)defined with a claims-based
---      implementation that matches PostgREST v12+ non-legacy GUCs.
---    * auth.jwt() and auth.email() are NOT part of GoTrue's migrations, so we
---      create them — but ONLY when missing. Never CREATE OR REPLACE here: that
---      would silently flip ownership back to postgres on every re-run.
---    * They read "request.jwt.claims", the GUC PostgREST v12+ always sets
---      (correct for db-use-legacy-gucs = false).
+--    IMPORTANT (gotrue compatibility): GoTrue creates AND OWNS all four
+--    auth.* helper functions through its own migrations:
+--      * 00_init_auth_schema.up.sql              → auth.uid(), auth.role()
+--      * 20211124214934_update_auth_functions    → uid/role/email/jwt (hybrid
+--        impl reading request.jwt.claim.* with request.jwt.claims fallback —
+--        correct for PostgREST v12+ with db-use-legacy-gucs = false)
+--    Creating ANY of them here first (as the postgres user) makes those
+--    migrations abort with "must be owner of function ..." (SQLSTATE 42501).
+--    Therefore this init must NOT define auth.* functions at all.
 -- ---------------------------------------------------------------------------
-DO $fudimeji$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON p.pronamespace = n.oid
-    WHERE n.nspname = 'auth' AND p.proname = 'jwt'
-  ) THEN
-    EXECUTE $fn$CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $body$SELECT NULL::jsonb || COALESCE(current_setting('request.jwt.claims', true)::jsonb, '{}'::jsonb)$body$$fn$;
-  END IF;
-END
-$fudimeji$;
-
-DO $fudimeji$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON p.pronamespace = n.oid
-    WHERE n.nspname = 'auth' AND p.proname = 'email'
-  ) THEN
-    EXECUTE $fn$CREATE FUNCTION auth.email() RETURNS text LANGUAGE sql STABLE AS $body$SELECT auth.jwt() ->> 'email'$body$$fn$;
-  END IF;
-END
-$fudimeji$;
 
 -- ---------------------------------------------------------------------------
 -- 8. Realtime publication (postgres-changes listens on this)
