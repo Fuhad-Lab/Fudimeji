@@ -56,12 +56,25 @@ GRANT anon TO authenticator;
 GRANT authenticated TO authenticator;
 GRANT service_role TO authenticator;
 
+-- Storage/GoTrue/Functions connect as their admin roles and SET ROLE per
+-- request based on the JWT (anon / authenticated / service_role) — they must
+-- be members of those roles or authorization fails with
+-- "permission denied to set role" (SQLSTATE 42501).
+GRANT anon, authenticated, service_role TO supabase_storage_admin;
+GRANT anon, authenticated, service_role TO supabase_auth_admin;
+GRANT anon, authenticated, service_role TO supabase_functions_admin;
+
 -- ---------------------------------------------------------------------------
 -- 3. Schemas
 -- ---------------------------------------------------------------------------
 CREATE SCHEMA IF NOT EXISTS auth AUTHORIZATION supabase_auth_admin;
 CREATE SCHEMA IF NOT EXISTS storage AUTHORIZATION supabase_storage_admin;
+-- realtime's INTERNAL repo tables (tenants/extensions/feature_flags/migrations)
 CREATE SCHEMA IF NOT EXISTS _realtime;
+-- realtime's TENANT migrations run with Ecto prefix "realtime" and expect the
+-- schema to pre-exist (Ecto does not create it) — created by the
+-- supabase/postgres image upstream.
+CREATE SCHEMA IF NOT EXISTS realtime;
 CREATE SCHEMA IF NOT EXISTS graphql_public;
 
 -- ---------------------------------------------------------------------------
