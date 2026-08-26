@@ -1,0 +1,17 @@
+{
+  "name": "fudimeji-gateway",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Fudimeji API gateway — Envoy/Kong replacement routing /auth,/rest,/realtime,/storage,/functions,/pg with self-healing external-Postgres init (Railway).",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "http-proxy": "^1.18.1",
+    "pg": "^8.13.1"
+  }
+}
